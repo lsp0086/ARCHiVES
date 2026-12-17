@@ -146,8 +146,49 @@ else
   echo "    → ./tool/fetch_7zz.sh (télécharge le binaire officiel universal)"
 fi
 
-# l'assemblage a modifié le paquet : signature ad hoc
-codesign --force --deep --sign - "$STAGED" >/dev/null 2>&1 || echo "  ⚠︎ signature ad hoc impossible"
+# Extension Finder Sync : c'est elle qui pose « 用 ARCHiVES 解压 » dans le clic
+# droit du Finder, au même niveau que RClick / WPS (les NSServices de Info.plist
+# n'apparaissent plus dans le menu contextuel des macOS récents).
+FS_SRC="$ROOT/macos/FinderSync/FinderSync.swift"
+if [ -f "$FS_SRC" ]; then
+  APPEX="$STAGED/Contents/PlugIns/FinderExt.appex"
+  rm -rf "$APPEX"
+  mkdir -p "$APPEX/Contents/MacOS" "$APPEX/Contents/Resources"
+  FS_TMP="$(mktemp -d)"
+  FS_OK=""
+  for arch in arm64 x86_64; do
+    if /usr/bin/swiftc -O -target "$arch-apple-macos11" -framework Cocoa -framework FinderSync -module-name FinderExt \
+        -Xlinker -e -Xlinker _NSExtensionMain -o "$FS_TMP/$arch" "$FS_SRC" 2>>/tmp/archives-ext.log; then
+      FS_OK="$FS_OK $arch"
+    fi
+  done
+  if [ -n "$FS_OK" ]; then
+    # shellcheck disable=SC2086
+    /usr/bin/lipo -create -output "$APPEX/Contents/MacOS/FinderExt" $(for a in $FS_OK; do echo "$FS_TMP/$a"; done)
+    cp "$ROOT/macos/FinderSync/Info.plist" "$APPEX/Contents/Info.plist"
+    printf 'XPC!????' > "$APPEX/Contents/PkgInfo"
+    # Une extension est en bac à sable : sans l'empreinte, Finder refuse de la charger.
+    codesign --force --sign - --identifier "fr.stephan.archivesDesktop.FinderExt" \
+      --entitlements "$ROOT/macos/FinderSync/FinderExt.entitlements" "$APPEX" >/dev/null 2>&1 \
+      || echo "  ⚠︎ signature de l'extension Finder impossible"
+    echo "  extension Finder : $(lipo -archs "$APPEX/Contents/MacOS/FinderExt" 2>/dev/null || echo '?')"
+  else
+    echo "  ⚠︎ compilation de l'extension Finder échouée (voir /tmp/archives-ext.log)"
+  fi
+  rm -rf "$FS_TMP"
+fi
+
+# l'assemblage a modifié le paquet : signature ad hoc.
+# Pas de --deep ici : il re-signerait l'extension sans ses entitlements et Finder
+# refuserait de la charger. L'extension est déjà signée juste au-dessus.
+codesign --force --sign - "$STAGED" >/dev/null 2>&1 || echo "  ⚠︎ signature ad hoc impossible"
+if [ -d "$STAGED/Contents/PlugIns/FinderExt.appex" ]; then
+  if codesign -d --entitlements - "$STAGED/Contents/PlugIns/FinderExt.appex" 2>/dev/null | grep -q "app-sandbox"; then
+    echo "  extension Finder signée avec bac à sable"
+  else
+    echo "  ⚠︎ entitlements de l'extension perdus : relancez la signature de l'appex"
+  fi
+fi
 
 echo "→ Copie dans dist"
 rm -rf "$DIST_DIR"
@@ -159,6 +200,14 @@ ditto "$STAGED" "$DIST_DIR/$APP_NAME.app"
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 [ -x "$LSREGISTER" ] && "$LSREGISTER" -f "$DIST_DIR/$APP_NAME.app" >/dev/null 2>&1 || true
 [ -x /System/Library/CoreServices/pbs ] && /System/Library/CoreServices/pbs -update >/dev/null 2>&1 || true
+
+# Déclaration de l'extension Finder Sync auprès de pluginkit : sans ça, le menu
+# du clic droit ne la voit pas, même si elle est présente dans le paquet.
+if [ -d "$DIST_DIR/$APP_NAME.app/Contents/PlugIns/FinderExt.appex" ]; then
+  /usr/bin/pluginkit -a "$DIST_DIR/$APP_NAME.app/Contents/PlugIns/FinderExt.appex" >/dev/null 2>&1 || true
+  /usr/bin/pluginkit -e use -i fr.stephan.archivesDesktop.FinderExt >/dev/null 2>&1 || true
+  echo "  extension Finder déclarée : $(/usr/bin/pluginkit -m -i fr.stephan.archivesDesktop.FinderExt 2>/dev/null | tr -d '\n' || echo '?')"
+fi
 
 # 4. nettoyage après build
 if [ -n "${KEEP_BUILD:-}" ]; then

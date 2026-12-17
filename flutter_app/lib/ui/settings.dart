@@ -270,7 +270,24 @@ class _SettingsPanelState extends State<SettingsPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(L('Clic droit sur un fichier dans le Finder › Services : « Extraire ARCHiVE » et « Créer une ARCHiVE ». « Ouvrir avec » propose aussi ARCHiVES.'), style: Socle.body.copyWith(color: c.text)),
+          Text(L('Clic droit sur un fichier dans le Finder : « Extraire avec ARCHiVES », « Créer une ARCHiVE » et « Ouvrir dans ARCHiVES ». « Ouvrir avec » propose aussi ARCHiVES.'), style: Socle.body.copyWith(color: c.text)),
+          const SizedBox(height: Socle.space3),
+          // Menu du clic droit : extension Finder Sync embarquée dans le paquet.
+          Text(L('Clic droit dans le Finder'), style: Socle.body.copyWith(color: c.text)),
+          const SizedBox(height: Socle.space2),
+          Text(
+            L('Le menu du clic droit est fourni par une extension Finder (comme RClick ou WPS). macOS peut la désactiver : elle se rallume dans Réglages Système.'),
+            style: Socle.meta.copyWith(color: c.textMuted),
+          ),
+          const SizedBox(height: Socle.space2),
+          SocleButton(
+            label: L('OUVRIR LES EXTENSIONS'),
+            variant: SocleButtonVariant.tertiary,
+            height: Socle.sizeControl,
+            onPressed: () => PlatformOps.openUrl(
+              'x-apple.systempreferences:com.apple.LoginItems-Settings.extension',
+            ),
+          ),
           const SizedBox(height: Socle.space3),
           if (handlers != null && handlers.isNotEmpty) ...[
             Row(
@@ -328,7 +345,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   variant: SocleButtonVariant.tertiary,
                   height: Socle.sizeControl,
                   onPressed: () => PlatformOps.openUrl(
-                    'x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts',
+                    'x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Services',
                   ),
                 ),
             ],

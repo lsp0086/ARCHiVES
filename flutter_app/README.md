@@ -36,11 +36,34 @@ flutter build linux --release
 
 - **文件关联**：`Info.plist` 声明 `CFBundleDocumentTypes`（zip / rar / 7z / tar / gz / tgz / bz2 / xz / zst / lz / lzma / cab / cpio / xar / 001 / r00 等，rank = Alternate，不抢占系统默认），并导入 `com.rarlab.rar-archive`、`org.7-zip.7-zip-archive` 等 UTI。
 - **`打开方式`**：双击或「打开方式 › ARCHiVES」→ `application(_:open:)` → 原生桥 → Dart 判定：全是压缩包就解压，否则打包。
-- **右键 › 服务**：`NSServices` 三条 —— 解压 ARCHiVE / 创建 ARCHiVE / 创建加密 ARCHiVE…，标题随系统语言切换（8 语言 `InfoPlist.strings`）。
-- 构建脚本结束时自动 `lsregister -f` 与 `pbs -update`，让 Finder 立即看到新版本。
+- **右键 › 顶层菜单**（Finder 扩展，和 RClick、WPS 的菜单同一层）：`Contents/PlugIns/FinderExt.appex`
+  由构建脚本用 `swiftc` 现编并 ad-hoc 签名（带 `com.apple.security.app-sandbox`）。菜单项：
+  「用 ARCHiVES 解压」（选中项全是压缩包时出现）、「用 ARCHiVES 创建压缩包 ›」（创建 / 创建加密）、
+  「在 ARCHiVES 中打开」、「更多 › ARCHiVES 设置…」。点击后扩展只发一条
+  `archives://<action>?paths=…` 给主程序，解压/创建仍走 Dart 里同一套逻辑。
+- `NSServices` 已移除：旧写法只会出现在「服务」/「快速操作」子菜单里，和扩展菜单重复；现在右键只有一套入口。
+- 构建脚本结束时自动 `lsregister -f`（app 与三个 `.lproj`）、`pluginkit -a`，让 Finder 立即看到新版本。
+
+> Finder 扩展受系统开关控制：首次使用若菜单没出现，去 **系统设置 › 通用 › 登录项与扩展 › 扩展** 里把 ARCHiVES 打开
+> （设置页的「Finder 集成」卡片也能直接跳过去）。签名时**不要**用 `codesign --deep` 重签外层，
+> 它会把扩展的 entitlements 抹掉，Finder 就不再加载扩展了。
+
+**旧服务清理**：其他 App 塞进右键/服务菜单的条目，多数是 `~/Library/Services/` 下的 `.workflow` 包
+（例如 PeaZip 的 14 条）。直接删掉对应 `.workflow` 即可（`rm -rf ~/Library/Services/PeaZip*.workflow`），
+删完 `pbs -update`；也可以在「系统设置 › 键盘 › 键盘快捷键 › 服务」里取消勾选，不删文件。
 
 已验证：`open -a dist/ARCHiVES.app a.zip b.zip` 冷启动可一次解压多个包且不重复；
-`--extract`、`--create` 参数分别产出解压目录与 `src.zip`；pbs 已登记三条服务且标题为法文（当前系统语言）。
+`--extract`、`--create` 参数分别产出解压目录与 `src.zip`；
+右键菜单项点击后走 `archives://extract?paths=…`，已实测冷启动可直接解压出目录。
+
+**处理完自动退出**：由 Finder 触发的解压 / 压缩（右键菜单、双击、「打开方式」、`archives://extract|create|createProtected`）
+在任务队列清空、失败提示关掉之后，应用会自己退出（延迟 0.9s，仍在排队则取消）。
+从 Dock / 启动台正常打开，或选「在 ARCHiVES 中打开」（`archives://show`），则不会被关掉。
+
+> 扩展的 `NSPrincipalClass` 是 `FinderExt.FinderSync`，所以 `swiftc` 必须带 `-module-name FinderExt`，
+> 否则类名会变成 `FinderSync.FinderSync`，插件注册成功但菜单永远不出现（本机踩过）。
+> URL 事件在 `applicationWillFinishLaunching` 里注册，且在 `application(_:open:)` 里兜底，
+> 冷启动时 `archives://` 不会丢。
 
 #### 默认应用（双击 / 「打开方式」）
 

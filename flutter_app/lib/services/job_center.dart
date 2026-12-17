@@ -82,7 +82,7 @@ class JobCenter extends ChangeNotifier {
   Future<(ArchiveFormat, String)?> Function(ArchiveFormat defaultFormat)? askCreate;
 
   /// Échecs du lot de travaux (titre, détail).
-  void Function(List<(String, String)> failures)? onFailures;
+  Future<void> Function(List<(String, String)> failures)? onFailures;
 
   /// Fin de tous les travaux.
   VoidCallback? onIdle;
@@ -226,7 +226,7 @@ class JobCenter extends ChangeNotifier {
     if (_failures.isNotEmpty) {
       final f = List<(String, String)>.of(_failures);
       _failures.clear();
-      onFailures?.call(f);
+      await onFailures?.call(f);
     }
     notifyListeners();
     onIdle?.call();

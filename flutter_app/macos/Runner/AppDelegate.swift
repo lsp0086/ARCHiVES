@@ -5,11 +5,41 @@ import UniformTypeIdentifiers
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  /// Enregistré avant la fin du lancement : un `archives://` peut arriver
+  /// pendant le démarrage (clic droit dans le Finder), avant `didFinishLaunching`.
+  override func applicationWillFinishLaunching(_ notification: Notification) {
+    super.applicationWillFinishLaunching(notification)
+    NSAppleEventManager.shared().setEventHandler(
+      self,
+      andSelector: #selector(handleGetURL(_:withReply:)),
+      forEventClass: AEEventClass(kInternetEventClass),
+      andEventID: AEEventID(kAEGetURL))
+  }
+
   override func applicationDidFinishLaunching(_ notification: Notification) {
     super.applicationDidFinishLaunching(notification)
-    // Services du Finder (clic droit › Services / Actions rapides).
-    NSApp.servicesProvider = self
-    NSUpdateDynamicServices()
+  }
+
+  @objc func handleGetURL(_ event: NSAppleEventDescriptor, withReply reply: NSAppleEventDescriptor) {
+    guard let raw = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
+          let url = URL(string: raw) else { return }
+    handleArchiveURL(url)
+  }
+
+  /// `archives://<action>?paths=<chemins séparés par \n, encodés>`
+  private func handleArchiveURL(_ url: URL) {
+    guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+    let action = components.host ?? "auto"
+    if action == "settings" {
+      NSApp.activate(ignoringOtherApps: true)
+      return
+    }
+    let joined = components.queryItems?.first(where: { $0.name == "paths" })?.value ?? ""
+    let paths = joined.split(separator: "\n").map(String.init)
+      .filter { FileManager.default.fileExists(atPath: $0) }
+    guard !paths.isEmpty else { return }
+    OpenBridge.shared.send(paths: paths, action: action)
+    NSApp.activate(ignoringOtherApps: true)
   }
 
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -23,6 +53,11 @@ class AppDelegate: FlutterAppDelegate {
   /// Double-clic, « Ouvrir avec », dépôt sur l'icône du Dock : le système nous
   /// envoie les fichiers ici (et non en argument de ligne de commande).
   override func application(_ application: NSApplication, open urls: [URL]) {
+    for url in urls where !url.isFileURL {
+      // Certains macOS livrent le `archives://` ici plutôt qu'au gestionnaire
+      // d'événements Apple : on accepte les deux chemins.
+      handleArchiveURL(url)
+    }
     let paths = urls.filter(\.isFileURL).map(\.path)
     guard !paths.isEmpty else { return }
     OpenBridge.shared.send(paths: paths, action: "auto")
@@ -34,24 +69,6 @@ class AppDelegate: FlutterAppDelegate {
     return true
   }
 
-  // MARK: - Services du Finder
-
-  private func files(_ pboard: NSPasteboard) -> [String] {
-    let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-    return (urls ?? []).map(\.path)
-  }
-
-  @objc func extractService(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-    OpenBridge.shared.send(paths: files(pboard), action: "extract")
-  }
-
-  @objc func createService(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-    OpenBridge.shared.send(paths: files(pboard), action: "create")
-  }
-
-  @objc func createProtectedService(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
-    OpenBridge.shared.send(paths: files(pboard), action: "createProtected")
-  }
 }
 
 /// Passerelle AppKit → Flutter pour les demandes venues de l'extérieur
@@ -82,6 +99,10 @@ final class OpenBridge {
         self.ready = true
         self.flush()
         result(nil)
+      case "quit":
+        // Lancement déclenché par le Finder : le travail est fini, on se referme.
+        result(nil)
+        DispatchQueue.main.async { NSApp.terminate(nil) }
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -227,4 +248,3 @@ final class SystemBridge {
     }
   }
 }
-

@@ -75,16 +75,23 @@ class _HomePageState extends State<HomePage> {
   StreamSubscription<OpenRequest>? _openSub;
   bool _dragging = false;
 
+  /// Lancement déclenché de l'extérieur (Finder, Service, clic droit) :
+  /// une fois la file vide, l'application se referme d'elle-même.
+  bool _externalLaunch = false;
+  Timer? _quitTimer;
+
   @override
   void initState() {
     super.initState();
     jobs.askExtractPassword = (name, retry) => mounted ? askExtractPassword(context, name, retry) : Future.value(null);
     jobs.askCreate = (format) => mounted ? askCreateProtected(context, format) : Future.value(null);
-    jobs.onFailures = (failures) {
-      if (mounted) showFailures(context, failures);
+    jobs.onFailures = (failures) async {
+      if (mounted) await showFailures(context, failures);
     };
     // Finder : double-clic, « Ouvrir avec », Services du clic droit.
     _openSub = NativeOpen.instance.requests.listen(_handleOpen);
+    _externalLaunch = widget.launchFiles.isNotEmpty;
+    jobs.onIdle = _scheduleAutoQuit;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.launchFiles.isNotEmpty) {
@@ -95,6 +102,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _quitTimer?.cancel();
     _openSub?.cancel();
     jobs.dispose();
     super.dispose();
@@ -103,10 +111,15 @@ class _HomePageState extends State<HomePage> {
   /// Une demande venue du système : le service impose l'action, sinon on tranche
   /// comme pour un dépôt (tout est archive → extraction, sinon compression).
   Future<void> _handleOpen(OpenRequest request) async {
+    if (request.action != OpenAction.show) _externalLaunch = true;
     final files = request.paths.where((p) => FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound).toList();
-    if (files.isEmpty) return;
+    if (files.isEmpty) {
+      _scheduleAutoQuit();
+      return;
+    }
     switch (request.action) {
       case OpenAction.auto:
+      case OpenAction.show:
         _handleDrop(files);
       case OpenAction.extract:
         jobs.add(files.map(Job.extract).toList());
@@ -115,6 +128,18 @@ class _HomePageState extends State<HomePage> {
       case OpenAction.createProtected:
         await _createProtectedFrom(files);
     }
+  }
+
+  /// Travaux terminés : si l'application a été lancée pour ce travail
+  /// (clic droit / Service / « Ouvrir avec »), on la referme. Un lancement
+  /// normal, ou un travail encore en file, la laisse ouverte.
+  void _scheduleAutoQuit() {
+    if (!_externalLaunch) return;
+    _quitTimer?.cancel();
+    _quitTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!mounted || jobs.isBusy) return;
+      NativeOpen.instance.quit();
+    });
   }
 
   /// Service « Créer une ARCHiVE protégée… » : format puis mot de passe.
