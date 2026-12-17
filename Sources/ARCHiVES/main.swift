@@ -20,6 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         UpdateEngine.shared.autoCheck = { UserDefaults.standard.bool(forKey: "autoUpdate") }
         UpdateEngine.shared.start()
         JobCenter.shared.onIdle = { [weak self] in self?.maybeQuit() }
+        // Langue changée dans les réglages : menus et titre de fenêtre dans la nouvelle langue.
+        NotificationCenter.default.addObserver(forName: I18n.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.languageDidChange() }
+        }
         // Lancé à la main (sans fichier ni Service) : on montre les réglages.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
             guard let self, !self.receivedWork else { return }
@@ -73,6 +77,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc func showAbout() { About.show() }
+
+    private func languageDidChange() {
+        buildMenu()
+        settingsWindow?.title = L("Réglages")
+    }
 
     private func buildMenu() {
         let main = NSMenu()

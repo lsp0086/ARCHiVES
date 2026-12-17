@@ -8,9 +8,11 @@ VERSION="1.0.3"
 INSTALL_DIR="${ARCHIVES_INSTALL_DIR:-$HOME/Applications/Applications Personnelles}"
 APP="$ROOT/$APP_NAME.app"
 SEVENZ="$(readlink -f /opt/homebrew/bin/7zz 2>/dev/null || true)"
+# Repli : le binaire universal récupéré pour la version Flutter (./flutter_app/tool/fetch_7zz.sh)
+[ -x "$SEVENZ" ] || SEVENZ="$(readlink -f "$ROOT/flutter_app/third_party/7zz" 2>/dev/null || true)"
 
 [ -f "$ROOT/assets/icon.icns" ] || { echo "❌ assets/icon.icns manquant" >&2; exit 1; }
-[ -x "$SEVENZ" ] || { echo "❌ 7zz introuvable (brew install sevenzip)" >&2; exit 1; }
+[ -x "$SEVENZ" ] || { echo "❌ 7zz introuvable (brew install sevenzip, ou ./flutter_app/tool/fetch_7zz.sh macos)" >&2; exit 1; }
 
 [ -n "${NO_TEST:-}" ] || { echo "→ Tests"; swift test --package-path "$ROOT" -q 2>&1 | tail -3; }
 echo "→ Compilation"
@@ -30,6 +32,10 @@ write_strings fr "Extraire ARCHiVE" "Créer une ARCHiVE" "Créer une ARCHiVE pro
 write_strings en "Extract ARCHiVE" "Create an ARCHiVE" "Create a protected ARCHiVE…"
 write_strings it "Estrai ARCHiVE" "Crea un ARCHiVE" "Crea un ARCHiVE protetto…"
 write_strings es "Extraer ARCHiVE" "Crear un ARCHiVE" "Crear un ARCHiVE protegido…"
+write_strings zh-Hans "解压 ARCHiVE" "创建 ARCHiVE" "创建加密 ARCHiVE…"
+write_strings zh-Hant "解壓 ARCHiVE" "建立 ARCHiVE" "建立加密 ARCHiVE…"
+write_strings ja "ARCHiVE を展開" "ARCHiVE を作成" "保護された ARCHiVE を作成…"
+write_strings ko "ARCHiVE 압축 풀기" "ARCHiVE 만들기" "보호된 ARCHiVE 만들기…"
 
 SIGN_APP="/Volumes/OWC 6To/TAF/DEV/_TOOLS/sign_app.sh"
 [ -x "$SIGN_APP" ] || SIGN_APP="/Volumes/OWC 6To/TAF/DEV/_TOOLS/sign_app.sh"

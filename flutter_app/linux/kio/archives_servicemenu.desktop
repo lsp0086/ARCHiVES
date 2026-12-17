@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Service
+ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/zip;application/x-zip-compressed;application/x-7z-compressed;application/x-rar;application/vnd.rar;application/x-rar-compressed;application/x-tar;application/gzip;application/x-gzip;application/x-bzip2;application/x-xz;application/zstd;application/x-zstd;application/x-lzma;application/vnd.ms-cab-compressed;application/x-cpio;application/x-xar;application/x-compressed-tar;inode/directory;
+X-KDE-Priority=TopLevel
+Actions=extract;create;
+
+[Desktop Action extract]
+Name=Extraire avec ARCHiVES
+Name[en]=Extract with ARCHiVES
+Name[zh_CN]=用 ARCHiVES 解压
+Name[ja]=ARCHiVES で展開
+Name[ko]=ARCHiVES로 압축 풀기
+Icon=fr.stephan.archives_desktop
+Exec=ARCHiVES --extract %F
+
+[Desktop Action create]
+Name=Créer une ARCHiVE avec ARCHiVES
+Name[en]=Create an ARCHiVE with ARCHiVES
+Name[zh_CN]=用 ARCHiVES 创建压缩包
+Name[ja]=ARCHiVES で圧縮
+Name[ko]=ARCHiVES로 압축 만들기
+Icon=fr.stephan.archives_desktop
+Exec=ARCHiVES --create %F

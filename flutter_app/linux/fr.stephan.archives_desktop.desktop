@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=ARCHiVES
+GenericName=Archive Tool
+Comment=A powerful archive utility for Linux, macOS and Windows
+Comment[fr]=Utilitaire d'archives pour Linux, macOS et Windows
+Comment[zh_CN]=跨平台压缩与解压工具
+Comment[zh_TW]=跨平台壓縮與解壓工具
+Comment[ja]=アーカイブの圧縮・展開ツール
+Comment[ko]=압축 및 압축 해제 도구
+Comment[it]=Utility per archivi per Linux, macOS e Windows
+Comment[es]=Utilidad de archivos para Linux, macOS y Windows
+Exec=ARCHiVES %F
+Icon=fr.stephan.archives_desktop
+Terminal=false
+Categories=Utility;Archiving;FileTools;
+Keywords=archive;zip;rar;7z;tar;extract;compress;解压;压缩;압축;
+MimeType=application/zip;application/x-zip-compressed;application/x-7z-compressed;application/x-rar;application/vnd.rar;application/x-rar-compressed;application/x-tar;application/gzip;application/x-gzip;application/x-bzip2;application/x-xz;application/zstd;application/x-zstd;application/x-lzma;application/vnd.ms-cab-compressed;application/x-cpio;application/x-xar;application/x-compressed-tar;
+StartupNotify=true
+StartupWMClass=fr.stephan.archives_desktop

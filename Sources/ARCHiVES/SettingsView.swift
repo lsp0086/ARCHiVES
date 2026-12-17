@@ -19,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("defaultFormat") private var format = "zip"
     @AppStorage("compressionLevel") private var level = 5
     @AppStorage("autoUpdate") private var autoUpdate = true
+    @AppStorage(I18n.prefKey) private var appLang = "auto"
     @State private var defaultsMessage = ""
 
     private func card<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -32,10 +33,35 @@ struct SettingsView: View {
         .background(Socle.C.surface, in: RoundedRectangle(cornerRadius: Socle.M.radiusLg))
     }
 
-    private func toggle(_ text: String, _ binding: Binding<Bool>, hint: String? = nil) -> some View {
+    @ViewBuilder private func toggle(_ text: String, _ binding: Binding<Bool>, hint: String? = nil, switchStyle: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Toggle(isOn: binding) { Text(text).socle(Socle.T.body).foregroundStyle(Socle.C.text) }.toggleStyle(.checkbox)
+            if switchStyle {
+                Toggle(isOn: binding) { Text(text).socle(Socle.T.body).foregroundStyle(Socle.C.text) }.toggleStyle(.switch)
+            } else {
+                Toggle(isOn: binding) { Text(text).socle(Socle.T.body).foregroundStyle(Socle.C.text) }.toggleStyle(.checkbox)
+            }
             if let hint { Text(hint).socle(Socle.T.meta).foregroundStyle(Socle.C.textMuted).padding(.leading, 20) }
+        }
+    }
+
+    /// Applique le réglage de langue tout de suite (avant le re-rendu), puis au cas où la valeur change ailleurs.
+    private func setLang(_ value: String) { appLang = value; I18n.set(value) }
+
+    private var languageCard: some View {
+        card(L("Langue")) {
+            toggle(L("Suivre la langue du système"),
+                   Binding(get: { appLang == "auto" }, set: { setLang($0 ? "auto" : I18n.lang) }), switchStyle: true)
+            if appLang == "auto" {
+                Text(L("L'interface suit la langue du Mac.")).socle(Socle.T.meta).foregroundStyle(Socle.C.textMuted).padding(.leading, 20)
+            } else {
+                HStack {
+                    Text(L("Choisir la langue de l'interface")).socle(Socle.T.body).foregroundStyle(Socle.C.text)
+                    Picker("", selection: Binding(get: { appLang }, set: setLang)) {
+                        ForEach(I18n.langs, id: \.self) { Text(I18n.displayNames[$0] ?? $0).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+            }
         }
     }
 
@@ -71,6 +97,7 @@ struct SettingsView: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 VStack(spacing: Socle.M.space4) {
+                    languageCard
                     card(L("Compression")) {
                         HStack {
                             Text(L("Format par défaut")).socle(Socle.T.body).foregroundStyle(Socle.C.text)
@@ -93,6 +120,7 @@ struct SettingsView: View {
         .frame(width: 860)
         .fixedSize(horizontal: false, vertical: true)
         .background(Socle.C.bg)
+        .onChange(of: appLang) { _, new in I18n.set(new) }
     }
 
     @MainActor private func setDefaultHandler() -> String {

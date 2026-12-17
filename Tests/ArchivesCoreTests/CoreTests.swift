@@ -51,7 +51,39 @@ final class CoreTests: XCTestCase {
 
 final class I18nTests: XCTestCase {
     func testAllLanguagesPresent() {
-        for (k, v) in translations { XCTAssertEqual(v.count, 3, k); XCTAssertFalse(v.contains(""), k) }
+        for (k, v) in translations { XCTAssertEqual(v.count, 7, k); XCTAssertFalse(v.contains(""), k) }
+    }
+
+    func testLanguageMatching() {
+        XCTAssertEqual(I18n.match("zh-Hans-CN"), "zh-Hans")
+        XCTAssertEqual(I18n.match("zh_CN"), "zh-Hans")
+        XCTAssertEqual(I18n.match("zh-Hant-TW"), "zh-Hant")
+        XCTAssertEqual(I18n.match("zh_HK"), "zh-Hant")
+        XCTAssertEqual(I18n.match("fr-CA"), "fr")
+        XCTAssertEqual(I18n.match("ja-JP"), "ja")
+        XCTAssertEqual(I18n.match("ko-KR"), "ko")
+        XCTAssertNil(I18n.match("de-DE"))
+        XCTAssertEqual(I18n.systemLang(["de-DE", "zh-TW"]), "zh-Hant")
+        XCTAssertEqual(I18n.systemLang(["de-DE"]), "en")
+        XCTAssertEqual(I18n.resolve("ja"), "ja")
+        XCTAssertEqual(I18n.resolve("auto"), I18n.systemLang())
+        XCTAssertEqual(I18n.resolve("de"), I18n.systemLang())
+    }
+
+    func testTranslations() {
+        let previous = I18n.lang
+        defer { I18n.lang = previous }
+        I18n.lang = "zh-Hans"
+        XCTAssertEqual(L("Réglages"), "设置")
+        XCTAssertEqual(L("Longueur maximale du nom : {n} caractères", ["n": 40]), "名称最大长度：40 个字符")
+        I18n.lang = "ja"
+        XCTAssertEqual(L("Extraction"), "展開")
+        I18n.lang = "ko"
+        XCTAssertEqual(L("Extraction"), "압축 풀기")
+        I18n.lang = "zh-Hant"
+        XCTAssertEqual(L("Extraction"), "解壓縮")
+        I18n.lang = "fr"
+        XCTAssertEqual(L("Extraction"), "Extraction")
     }
 }
 

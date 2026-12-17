@@ -10,7 +10,7 @@ plist = {
     "CFBundleName": "ARCHiVES", "CFBundleDisplayName": "ARCHiVES", "CFBundleExecutable": "ARCHiVES",
     "CFBundleIconFile": "icon.icns", "CFBundlePackageType": "APPL", "CFBundleInfoDictionaryVersion": "6.0",
     "CFBundleShortVersionString": version, "CFBundleVersion": version,
-    "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["fr", "en", "it", "es"],
+    "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": ["fr", "en", "it", "es", "zh-Hans", "zh-Hant", "ja", "ko"],
     "LSMinimumSystemVersion": "15.0", "LSUIElement": True, "NSHighResolutionCapable": True,
     "NSPrincipalClass": "NSApplication",
     "CFBundleDocumentTypes": [{

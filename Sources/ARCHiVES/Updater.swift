@@ -62,7 +62,7 @@ enum Updater {
     static let teamID = "35KLMK53PN"
     static let apiHost = "api.github.com"
     static let acceptKey = "SkyrimUpdateAcceptBundleID"
-    static let langs = ["fr", "en", "es", "it"]
+    static let langs = ["fr", "en", "es", "it", "zh-Hans", "zh-Hant", "ja", "ko"]
 
     static func hostAllowed(_ host: String?) -> Bool {
         guard let host else { return false }
@@ -104,20 +104,26 @@ enum Updater {
     }
 
     static func normalizeLang(_ lang: String?) -> String {
-        let code = String((lang ?? "").prefix(2)).lowercased()
+        let lower = (lang ?? "").replacingOccurrences(of: "_", with: "-").lowercased()
+        if lower.hasPrefix("zh") {
+            if lower.contains("hant") || lower.hasPrefix("zh-tw") || lower.hasPrefix("zh-hk") || lower.hasPrefix("zh-mo") { return "zh-Hant" }
+            return "zh-Hans"
+        }
+        let code = String(lower.prefix(2))
         return langs.contains(code) ? code : "en"
     }
 
     /// Notes d'une release dans la langue demandée (anglais à défaut) ; corps entier nettoyé si aucune balise.
     static func extractNotes(_ body: String, lang: String) -> String {
-        let pattern = try! NSRegularExpression(pattern: #"<!--\s*notes:(\w+)\s*-->"#)
+        let pattern = try! NSRegularExpression(pattern: #"<!--\s*notes:([\w-]+)\s*-->"#)
         let ns = body as NSString
         let marks = pattern.matches(in: body, range: NSRange(location: 0, length: ns.length))
         var sections: [String: String] = [:]
         for (i, m) in marks.enumerated() {
             let start = m.range.location + m.range.length
             let end = i + 1 < marks.count ? marks[i + 1].range.location : ns.length
-            sections[ns.substring(with: m.range(at: 1)).lowercased()] = ns.substring(with: NSRange(location: start, length: end - start))
+            // clé en minuscules, tirets (zh-Hans) ; « notes:zh_hans » est aussi accepté
+            sections[ns.substring(with: m.range(at: 1)).lowercased().replacingOccurrences(of: "_", with: "-")] = ns.substring(with: NSRange(location: start, length: end - start))
         }
         var chosen: String
         if sections.isEmpty {
@@ -126,7 +132,9 @@ enum Updater {
                 .filter { !$0.trimmingCharacters(in: CharacterSet(charactersIn: "*_ ")).lowercased().hasPrefix("full changelog") }
                 .joined(separator: "\n")
         } else {
-            chosen = sections[normalizeLang(lang)].flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            let wanted = normalizeLang(lang).lowercased()
+            // les balises <!-- notes:xx --> sont en minuscules ; le code normalisé peut porter des majuscules (zh-Hans)
+            chosen = sections[wanted].flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
                 ?? sections["en"] ?? ""
         }
         // titre de langue (« ## Français ») en tête
@@ -244,7 +252,7 @@ enum Updater {
         run("/usr/bin/codesign", ["--verify", "-R=notarized", app]).status == 0
     }
 
-    // MARK: Textes (mêmes clés dans les 4 langues)
+    // MARK: Textes (mêmes clés dans les 8 langues)
 
     static let texts: [String: [String: String]] = [
         "fr": [
@@ -302,6 +310,62 @@ enum Updater {
             "err_busy": "Un'operazione è in corso. Riprova dopo.",
             "err_denied": "Permesso negato. Puoi scaricare l'aggiornamento a mano.",
             "open_page": "Apri la pagina di download", "close": "Chiudi",
+        ],
+        "zh-Hans": [
+            "menu": "检查更新…", "title": "新版本",
+            "body": "%@ %@ 已发布（当前版本 %@）。", "notes": "自 %@ 以来的更新内容",
+            "no_notes": "此更新没有版本说明。",
+            "install": "安装并重新启动", "later": "稍后", "skip": "跳过此版本",
+            "downloading": "正在下载…", "verifying": "正在验证安装包…", "installing": "正在安装，应用将重新启动…",
+            "uptodate_title": "已是最新", "uptodate": "%@ %@ 已是最新版本。",
+            "err_net": "无法连接 GitHub，请稍后重试。",
+            "err_verify": "下载的安装包未通过安全检查，未安装任何内容。",
+            "err_install": "安装失败，已保留旧版本。",
+            "err_busy": "有操作正在进行，请稍后再试。",
+            "err_denied": "权限被拒绝。你可以手动下载更新。",
+            "open_page": "打开下载页面", "close": "关闭",
+        ],
+        "zh-Hant": [
+            "menu": "檢查更新…", "title": "新版本",
+            "body": "%@ %@ 已推出（目前版本 %@）。", "notes": "自 %@ 以來的更新內容",
+            "no_notes": "此更新沒有版本說明。",
+            "install": "安裝並重新啟動", "later": "稍後", "skip": "略過此版本",
+            "downloading": "正在下載…", "verifying": "正在驗證套件…", "installing": "正在安裝，應用程式將重新啟動…",
+            "uptodate_title": "已是最新", "uptodate": "%@ %@ 已是最新版本。",
+            "err_net": "無法連線 GitHub，請稍後再試。",
+            "err_verify": "下載的套件未通過安全檢查，未安裝任何內容。",
+            "err_install": "安裝失敗，已保留舊版本。",
+            "err_busy": "有操作正在進行，請稍後再試。",
+            "err_denied": "權限遭拒。你可以手動下載更新。",
+            "open_page": "開啟下載頁面", "close": "關閉",
+        ],
+        "ja": [
+            "menu": "アップデートを確認…", "title": "新しいバージョン",
+            "body": "%@ %@ が利用可能です（現在 %@）。", "notes": "%@ 以降の新機能",
+            "no_notes": "このアップデートのリリースノートはありません。",
+            "install": "インストールして再起動", "later": "後で", "skip": "このバージョンを無視",
+            "downloading": "ダウンロード中…", "verifying": "パッケージを検証中…", "installing": "インストール中、アプリは再起動します…",
+            "uptodate_title": "最新です", "uptodate": "%@ %@ は最新バージョンです。",
+            "err_net": "GitHub に接続できません。後でもう一度お試しください。",
+            "err_verify": "ダウンロードしたパッケージがセキュリティ検査を通過しませんでした。何もインストールされていません。",
+            "err_install": "インストールに失敗しました。旧バージョンを保持します。",
+            "err_busy": "処理中です。後でもう一度お試しください。",
+            "err_denied": "権限が拒否されました。手動でアップデートをダウンロードできます。",
+            "open_page": "ダウンロードページを開く", "close": "閉じる",
+        ],
+        "ko": [
+            "menu": "업데이트 확인…", "title": "새 버전",
+            "body": "%@ %@ 사용 가능 (현재 %@).", "notes": "%@ 이후의 새로운 기능",
+            "no_notes": "이 업데이트에는 릴리스 노트가 없습니다.",
+            "install": "설치 후 다시 시작", "later": "나중에", "skip": "이 버전 건너뛰기",
+            "downloading": "다운로드 중…", "verifying": "패키지 확인 중…", "installing": "설치 중, 앱이 다시 시작됩니다…",
+            "uptodate_title": "최신 상태", "uptodate": "%@ %@ 이(가) 최신 버전입니다.",
+            "err_net": "GitHub에 연결할 수 없습니다. 나중에 다시 시도하세요.",
+            "err_verify": "다운로드한 패키지가 보안 검사를 통과하지 못했습니다. 아무것도 설치되지 않았습니다.",
+            "err_install": "설치에 실패했습니다. 이전 버전이 유지됩니다.",
+            "err_busy": "작업이 진행 중입니다. 나중에 다시 시도하세요.",
+            "err_denied": "권한이 거부되었습니다. 수동으로 업데이트를 다운로드할 수 있습니다.",
+            "open_page": "다운로드 페이지 열기", "close": "닫기",
         ],
     ]
 
